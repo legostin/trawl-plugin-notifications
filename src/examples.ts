@@ -60,6 +60,13 @@ export const EXAMPLES: Record<string, Example[]> = {
         "⏱ {{payload.method}} {{payload.url.host}}{{payload.url.path}} auto-continued after breakpoint timeout",
     },
   ],
+  "breakpoint:resolved": [
+    {
+      label: "resumed flow",
+      template:
+        "▶️ resumed {{payload.method}} {{payload.url.host}}{{payload.url.path}} → {{payload.response && payload.response.status}}",
+    },
+  ],
   "rule:applied": [
     {
       label: "rule fired",
@@ -70,7 +77,6 @@ export const EXAMPLES: Record<string, Example[]> = {
     {
       label: "rule failed",
       template: "❌ rule {{payload.ruleName}} failed: {{payload.error}}",
-      condition: "true",
     },
   ],
   "update:available": [

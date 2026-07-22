@@ -61,6 +61,7 @@ describe("EXAMPLES", () => {
       "flow:error",
       "breakpoint:hit",
       "breakpoint:timeout",
+      "breakpoint:resolved",
       "rule:applied",
       "rule:error",
       "update:available",
@@ -72,9 +73,10 @@ describe("EXAMPLES", () => {
     }
   });
 
-  it("rule:error's condition is literally true", () => {
-    const ex = EXAMPLES["rule:error"].find((e) => e.condition !== undefined);
-    expect(ex?.condition).toBe("true");
+  it("rule:error's example has no redundant always-true condition", () => {
+    for (const ex of EXAMPLES["rule:error"]) {
+      expect(ex.condition, `${ex.label}: unexpected condition`).toBeUndefined();
+    }
   });
 });
 

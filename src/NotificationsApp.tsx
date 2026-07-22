@@ -260,6 +260,7 @@ function ExamplesPicker({
       className="h-8 text-xs"
       value=""
       onChange={(e) => {
+        if (e.target.value === "") return;
         const idx = Number(e.target.value);
         if (!Number.isNaN(idx) && list[idx]) onPick(list[idx]);
       }}
