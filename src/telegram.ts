@@ -19,8 +19,8 @@ export async function sendTelegram(
       },
       false,
     );
-    if (res.status !== 200) {
-      return { ok: false, error: `telegram: HTTP ${res.status} ${res.body}`.trim() };
+    if (res.error || res.status !== 200) {
+      return { ok: false, error: `telegram: HTTP ${res.status} ${res.error ?? res.body}`.trim() };
     }
     return { ok: true };
   } catch (e) {
