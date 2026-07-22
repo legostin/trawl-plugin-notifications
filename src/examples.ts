@@ -16,7 +16,7 @@ export const EXAMPLES: Record<string, Example[]> = {
     },
     {
       label: "slow request",
-      condition: "payload.timings && payload.timings.totalMs > 1000",
+      condition: "payload.timings && payload.timings.sent != null && payload.timings.done != null && payload.timings.done - payload.timings.sent > 1000",
     },
     {
       label: "any capture",
@@ -32,7 +32,7 @@ export const EXAMPLES: Record<string, Example[]> = {
     },
     {
       label: "slow request",
-      condition: "payload.timings && payload.timings.totalMs > 1000",
+      condition: "payload.timings && payload.timings.sent != null && payload.timings.done != null && payload.timings.done - payload.timings.sent > 1000",
     },
     {
       label: "any capture",
