@@ -1,0 +1,9 @@
+{
+  "id": "notifications",
+  "name": "Notifications",
+  "version": "0.1.0",
+  "description": "Subscribe to Trawl events and deliver notifications to Telegram.",
+  "author": "legostin",
+  "entry": "dist/plugin.js",
+  "apiVersion": "1.6.0"
+}

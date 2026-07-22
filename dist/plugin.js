@@ -1,0 +1,1 @@
+(function(n){"use strict";const i=window.__TRAWL__;function t(){return n.jsx("div",{style:{padding:16},children:"Notifications — coming up."})}i&&i.registerMode({id:"notifications",label:"Notifications",component:t})})(ReactJSXRuntime);
