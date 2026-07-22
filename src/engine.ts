@@ -81,8 +81,8 @@ export class Engine {
     if (!evalCondition(sub.condition, payload)) return;
     if (throttled(this.lastSent.get(sub.id), sub.throttleSec, this.now())) return;
     const text = renderTemplate(sub.template, payload);
-    await this.deliver(sub.event, sub.channel || undefined, text);
     this.lastSent.set(sub.id, this.now());
+    await this.deliver(sub.event, sub.channel || undefined, text);
   }
 
   private async handleNotify(payload: unknown): Promise<void> {
