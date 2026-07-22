@@ -12,8 +12,10 @@ export function NotificationsApp({ engine }: { engine: Engine }) {
 
   useEffect(() => {
     setConfig(engine.config);
+    engine.onConfig = () => setConfig(engine.config);
     engine.onLog = () => bump((n) => n + 1);
     return () => {
+      engine.onConfig = null;
       engine.onLog = null;
     };
   }, []);

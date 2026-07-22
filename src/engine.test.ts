@@ -119,4 +119,16 @@ describe("Engine", () => {
     expect(e2.log).toHaveLength(1);
     expect(store.has("notifications:config")).toBe(true);
   });
+
+  it("fires onConfig after load() resolves", async () => {
+    const { host } = fakeHost();
+    const send = vi.fn<Sender>(async () => ({ ok: true }));
+    const e = new Engine(host, send, () => 1000);
+    await e.saveConfig(config);
+    const e2 = new Engine(host, send, () => 1000);
+    const seen: number[] = [];
+    e2.onConfig = () => seen.push(e2.config.channels.length);
+    await e2.load();
+    expect(seen).toEqual([2]);
+  });
 });

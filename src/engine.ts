@@ -19,6 +19,8 @@ export class Engine {
   log: LogEntry[] = [];
   /** UI refresh hook, called after every log append. */
   onLog: (() => void) | null = null;
+  /** UI refresh hook, called when config is replaced (after load()). */
+  onConfig: (() => void) | null = null;
 
   private offs: Array<() => void> = [];
   private lastSent = new Map<string, number>();
@@ -35,6 +37,7 @@ export class Engine {
     const log = await this.host.storage.get(LOG_KEY);
     if (log) this.log = JSON.parse(log) as LogEntry[];
     this.start();
+    this.onConfig?.();
   }
 
   async saveConfig(c: Config): Promise<void> {
