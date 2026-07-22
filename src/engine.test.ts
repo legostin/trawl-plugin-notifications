@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Engine } from "./engine";
 import type { Config } from "./model";
+import type { Sender } from "./engine";
 import type { TrawlHost } from "./trawl";
 
 function fakeHost() {
@@ -54,20 +55,20 @@ async function flush() {
 describe("Engine", () => {
   it("delivers a matching event through the subscription channel", async () => {
     const { host, emit } = fakeHost();
-    const send = vi.fn(async () => ({ ok: true }));
+    const send = vi.fn<Sender>(async () => ({ ok: true }));
     const e = new Engine(host, send, () => 1000);
     await e.saveConfig(config);
     emit("flow:added", { method: "GET", status: 502 });
     await flush();
     expect(send).toHaveBeenCalledTimes(1);
-    expect(((send.mock.calls as any)[0][1] as any).name).toBe("ops");
-    expect((send.mock.calls as any)[0][2]).toBe("GET 502");
+    expect(send.mock.calls[0][1].name).toBe("ops");
+    expect(send.mock.calls[0][2]).toBe("GET 502");
     expect(e.log[0]).toMatchObject({ event: "flow:added", channel: "ops", ok: true });
   });
 
   it("skips when the condition is false and throttles repeats", async () => {
     const { host, emit } = fakeHost();
-    const send = vi.fn(async () => ({ ok: true }));
+    const send = vi.fn<Sender>(async () => ({ ok: true }));
     let now = 1000;
     const e = new Engine(host, send, () => now);
     await e.saveConfig(config);
@@ -82,21 +83,21 @@ describe("Engine", () => {
 
   it("notify:send routes to the named channel, falls back to the first", async () => {
     const { host, emit } = fakeHost();
-    const send = vi.fn(async () => ({ ok: true }));
+    const send = vi.fn<Sender>(async () => ({ ok: true }));
     const e = new Engine(host, send, () => 1000);
     await e.saveConfig({ ...config, subscriptions: [] });
     emit("notify:send", { text: "to alerts", channel: "alerts" });
     emit("notify:send", { text: "to default", title: "T" });
     await flush();
     expect(send).toHaveBeenCalledTimes(2);
-    expect(((send.mock.calls as any)[0][1] as any).name).toBe("alerts");
-    expect(((send.mock.calls as any)[1][1] as any).name).toBe("ops");
-    expect((send.mock.calls as any)[1][2]).toBe("T\nto default");
+    expect(send.mock.calls[0][1].name).toBe("alerts");
+    expect(send.mock.calls[1][1].name).toBe("ops");
+    expect(send.mock.calls[1][2]).toBe("T\nto default");
   });
 
   it("logs a failure when no channel is configured", async () => {
     const { host, emit } = fakeHost();
-    const send = vi.fn(async () => ({ ok: true }));
+    const send = vi.fn<Sender>(async () => ({ ok: true }));
     const e = new Engine(host, send, () => 1000);
     await e.saveConfig({ channels: [], subscriptions: [] });
     emit("notify:send", { text: "nowhere" });
@@ -107,7 +108,7 @@ describe("Engine", () => {
 
   it("persists config and log, reloads them", async () => {
     const { host, emit, store } = fakeHost();
-    const send = vi.fn(async () => ({ ok: true }));
+    const send = vi.fn<Sender>(async () => ({ ok: true }));
     const e = new Engine(host, send, () => 1000);
     await e.saveConfig(config);
     emit("flow:added", { method: "GET", status: 500 });
