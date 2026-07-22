@@ -1,9 +1,16 @@
 import type { Engine } from "./engine";
+import { EXAMPLES, insertPath, type Example } from "./examples";
+import { EventDocs } from "./EventDocs";
 import type { Channel, Config, LogEntry, Subscription } from "./model";
 import type { EventInfo, TrawlHost } from "./trawl";
 
 const host = window.__TRAWL__ as TrawlHost;
 const { useEffect, useMemo, useState } = host.react;
+
+/** Truncate to `max` chars, appending an ellipsis when cut. */
+function truncate(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
 
 export function NotificationsApp({ engine }: { engine: Engine }) {
   const [tab, setTab] = useState<"subs" | "channels" | "log">("subs");
@@ -31,19 +38,21 @@ export function NotificationsApp({ engine }: { engine: Engine }) {
     ["log", "Log"],
   ] as const;
 
+  const { Button } = host.ui;
   return (
     <div className="flex h-full flex-col overflow-auto p-4">
       <div className="mb-3 flex items-center gap-3">
         <h2 className="text-lg font-semibold">Notifications</h2>
         <div className="ml-auto flex gap-1 text-sm">
           {tabs.map(([id, label]) => (
-            <button
+            <Button
               key={id}
+              variant={tab === id ? "secondary" : "ghost"}
+              size="sm"
               onClick={() => setTab(id)}
-              className={`rounded px-2 py-1 ${tab === id ? "bg-accent" : "text-muted-foreground hover:text-foreground"}`}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -88,7 +97,7 @@ function Channels({
     setTestResult(r.ok ? `✓ sent via ${ch.name}` : `✗ ${r.error}`);
   };
 
-  const input = "rounded border border-border bg-transparent px-2 py-1 text-sm";
+  const { Button, Input, Select } = host.ui;
   return (
     <div className="max-w-2xl space-y-3">
       <p className="text-sm text-muted-foreground">
@@ -105,27 +114,27 @@ function Channels({
             telegram · token: {ch.tokenSecretName} · chat: {ch.chatId}
           </span>
           <span className="ml-auto flex gap-2">
-            <button className="text-primary" onClick={() => void test(ch)}>
+            <Button variant="outline" size="sm" onClick={() => void test(ch)}>
               Send test
-            </button>
-            <button className="text-destructive" onClick={() => remove(ch.name)}>
+            </Button>
+            <Button variant="destructive" size="sm" onClick={() => remove(ch.name)}>
               Delete
-            </button>
+            </Button>
           </span>
         </div>
       ))}
       {config.channels.length === 0 && (
-        <p className="text-sm text-muted-foreground">No channels yet.</p>
+        <p className="text-sm text-muted-foreground">No channels yet — add one below to start sending.</p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          className={input}
+        <Input
+          className="h-8 w-40"
           placeholder="name (e.g. ops)"
           value={draft.name}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         />
-        <select
-          className={input}
+        <Select
+          className="h-8"
           value={draft.tokenSecretName}
           onChange={(e) => setDraft({ ...draft, tokenSecretName: e.target.value })}
         >
@@ -135,17 +144,19 @@ function Channels({
               {n}
             </option>
           ))}
-        </select>
-        <input
-          className={input}
+        </Select>
+        <Input
+          className="h-8 w-32"
           placeholder="chat_id"
           value={draft.chatId}
           onChange={(e) => setDraft({ ...draft, chatId: e.target.value })}
         />
-        <button className="rounded bg-primary px-3 py-1 text-sm text-primary-foreground" onClick={add}>
-          Add channel
-        </button>
+        <Button onClick={add}>Add channel</Button>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Token from @BotFather, stored in Setup → Secrets. chat_id: message @userinfobot or use a
+        group id.
+      </p>
       {testResult && <p className="text-sm text-muted-foreground">{testResult}</p>}
     </div>
   );
@@ -182,30 +193,36 @@ function Subscriptions({ config, save }: { config: Config; save: (c: Config) => 
       />
     );
   }
+  const { Button, Input } = host.ui;
   return (
     <div className="max-w-3xl space-y-2">
       {config.subscriptions.map((s) => (
         <div key={s.id} className="flex items-center gap-3 rounded border border-border px-3 py-2 text-sm">
-          <input type="checkbox" checked={s.enabled} onChange={() => toggle(s)} />
+          <Input
+            className="h-4 w-4 p-0"
+            type="checkbox"
+            checked={s.enabled}
+            onChange={() => toggle(s)}
+          />
           <span className="font-mono">{s.event}</span>
           <span className="text-muted-foreground">→ {s.channel || "(first channel)"}</span>
           <span className="ml-auto flex gap-2">
-            <button className="text-primary" onClick={() => setEditing(s)}>
+            <Button variant="outline" size="sm" onClick={() => setEditing(s)}>
               Edit
-            </button>
-            <button className="text-destructive" onClick={() => remove(s.id)}>
+            </Button>
+            <Button variant="destructive" size="sm" onClick={() => remove(s.id)}>
               Delete
-            </button>
+            </Button>
           </span>
         </div>
       ))}
       {config.subscriptions.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          No subscriptions. Subscribe to any core or plugin event and get a Telegram message.
+          No subscriptions yet — add one below to get a Telegram message on any core or plugin
+          event.
         </p>
       )}
-      <button
-        className="rounded bg-primary px-3 py-1 text-sm text-primary-foreground"
+      <Button
         onClick={() =>
           setEditing({
             id: crypto.randomUUID(),
@@ -219,8 +236,41 @@ function Subscriptions({ config, save }: { config: Config; save: (c: Config) => 
         }
       >
         Add subscription
-      </button>
+      </Button>
     </div>
+  );
+}
+
+/** Merge event-specific examples with the "*" fallback list for the Examples dropdown. */
+function examplesFor(event: string): Example[] {
+  return [...(EXAMPLES[event] ?? []), ...EXAMPLES["*"]];
+}
+
+function ExamplesPicker({
+  event,
+  onPick,
+}: {
+  event: string;
+  onPick: (ex: Example) => void;
+}) {
+  const list = useMemo(() => examplesFor(event), [event]);
+  const { Select } = host.ui;
+  return (
+    <Select
+      className="h-8 text-xs"
+      value=""
+      onChange={(e) => {
+        const idx = Number(e.target.value);
+        if (!Number.isNaN(idx) && list[idx]) onPick(list[idx]);
+      }}
+    >
+      <option value="">Examples…</option>
+      {list.map((ex, i) => (
+        <option key={`${ex.label}-${i}`} value={i}>
+          {ex.label}
+        </option>
+      ))}
+    </Select>
   );
 }
 
@@ -245,16 +295,21 @@ function SubscriptionEditor({
     host.util.setPayloadType(payloadTypeFor(info));
   }, [s.event]);
 
-  const fields =
-    info?.lastPayload !== undefined ? host.util.inferFields([info.lastPayload]) : [];
-  const input = "rounded border border-border bg-transparent px-2 py-1 text-sm";
-  const { ScriptEditor } = host.ui;
+  const { Button, Input, Select, ScriptEditor } = host.ui;
+
+  const applyExample = (ex: Example) => {
+    setS((prev) => ({
+      ...prev,
+      ...(ex.template !== undefined ? { template: ex.template } : {}),
+      ...(ex.condition !== undefined ? { condition: ex.condition } : {}),
+    }));
+  };
 
   return (
     <div className="max-w-3xl space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          className={input}
+        <Select
+          className="h-8"
           value={known.some((e) => e.type === s.event) ? s.event : ""}
           onChange={(e) => e.target.value && setS({ ...s, event: e.target.value })}
         >
@@ -262,17 +317,18 @@ function SubscriptionEditor({
           {known.map((e) => (
             <option key={e.type} value={e.type} title={e.description}>
               {e.type}
+              {e.description ? ` — ${truncate(e.description, 60)}` : ""}
             </option>
           ))}
-        </select>
-        <input
-          className={`${input} font-mono`}
+        </Select>
+        <Input
+          className="h-8 w-40 font-mono"
           placeholder="event name"
           value={s.event}
           onChange={(e) => setS({ ...s, event: e.target.value })}
         />
-        <select
-          className={input}
+        <Select
+          className="h-8"
           value={s.channel}
           onChange={(e) => setS({ ...s, channel: e.target.value })}
         >
@@ -282,11 +338,11 @@ function SubscriptionEditor({
               {c.name}
             </option>
           ))}
-        </select>
+        </Select>
         <label className="flex items-center gap-1 text-sm text-muted-foreground">
           throttle, s
-          <input
-            className={`${input} w-16`}
+          <Input
+            className="h-8 w-16"
             type="number"
             min={0}
             value={s.throttleSec ?? 0}
@@ -294,40 +350,31 @@ function SubscriptionEditor({
           />
         </label>
       </div>
-      {info?.description && <p className="text-sm text-muted-foreground">{info.description}</p>}
+      <p className="text-xs text-muted-foreground">min seconds between sends.</p>
+
+      <EventDocs info={info} onInsert={(p) => setS({ ...s, template: s.template + insertPath(p) })} />
 
       <div>
-        <div className="mb-1 text-sm font-medium">Message template</div>
-        <textarea
-          className="h-24 w-full rounded border border-border bg-transparent p-2 font-mono text-sm"
-          placeholder={"{{payload.method}} {{payload.url.path}} → {{payload.response.status}}"}
-          value={s.template}
-          onChange={(e) => setS({ ...s, template: e.target.value })}
-        />
-        {fields.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1">
-            {fields.slice(0, 20).map((f) => (
-              <button
-                key={f.path}
-                title={`${f.type}${f.example ? ` · e.g. ${f.example}` : ""}`}
-                className="rounded border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground hover:text-foreground"
-                onClick={() =>
-                  setS({
-                    ...s,
-                    template: `${s.template}{{payload.${f.path.replaceAll("[]", "[0]")}}}`,
-                  })
-                }
-              >
-                {f.path}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <div className="text-sm font-medium">Message template</div>
+          <ExamplesPicker event={s.event} onPick={applyExample} />
+        </div>
+        <div className="h-24 overflow-hidden rounded border border-border">
+          <ScriptEditor
+            value={s.template}
+            onChange={(v) => setS({ ...s, template: v })}
+            language="handlebars"
+          />
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {"{{…}} runs JS with `payload` in scope."}
+        </p>
       </div>
 
       <div>
-        <div className="mb-1 text-sm font-medium">
-          Condition <span className="text-muted-foreground">(JS, optional — e.g. payload.response.status &gt;= 500)</span>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <div className="text-sm font-medium">Condition</div>
+          <ExamplesPicker event={s.event} onPick={applyExample} />
         </div>
         <div className="h-24 overflow-hidden rounded border border-border">
           <ScriptEditor
@@ -336,18 +383,14 @@ function SubscriptionEditor({
             language="javascript"
           />
         </div>
+        <p className="mt-1 text-xs text-muted-foreground">falsy → skip; errors skip too.</p>
       </div>
 
       <div className="flex gap-2">
-        <button
-          className="rounded bg-primary px-3 py-1 text-sm text-primary-foreground"
-          onClick={() => s.event.trim() && s.template.trim() && onSave(s)}
-        >
-          Save
-        </button>
-        <button className="rounded border border-border px-3 py-1 text-sm" onClick={onCancel}>
+        <Button onClick={() => s.event.trim() && s.template.trim() && onSave(s)}>Save</Button>
+        <Button variant="outline" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -355,7 +398,11 @@ function SubscriptionEditor({
 
 function Log({ entries }: { entries: LogEntry[] }) {
   if (entries.length === 0)
-    return <p className="text-sm text-muted-foreground">Nothing sent yet.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        Nothing sent yet — deliveries will appear here once a subscription fires.
+      </p>
+    );
   return (
     <div className="max-w-3xl space-y-1">
       {entries.map((e, i) => (
